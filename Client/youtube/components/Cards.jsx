@@ -1,73 +1,91 @@
 import axios from 'axios';
-import { useEffect, useState } from 'react';
-import Card from 'react-bootstrap/Card';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import Badge from 'react-bootstrap/Badge';
-import { Button, Spinner } from 'react-bootstrap';
-import { FaRegHeart } from 'react-icons/fa'; // Importing the heart icon
+import { LuHeart } from 'react-icons/lu';
 import { useCart } from '../src/context/CartContext';
 import { Toast } from './SuccessToast';
 import { ErrorToast } from './ErrorToast';
+import { Price, categoryLabel } from './ui';
 
-export default function ({ id, img, title, description, btn, email, status, color }) {
-  const { user, setFav, LightMode } = useCart();
-  const [isFavorited, setIsFavorited] = useState(); // State to track if the item is favorited
+// Tally state for a service, in priority order: owned beats in-cart beats favourite.
+export function useTally(id) {
+  const { user } = useCart();
+  const u = user[0];
+  const owned = u.myitems?.some(({ _id }) => _id === id);
+  const inCart = u.addcart?.some(({ _id }) => _id === id);
+  const favourite = u.myfavourites?.some(({ _id }) => _id === id);
+  return { owned, inCart, favourite };
+}
 
-  // useEffect to update the favorite state based on user data
-  useEffect(() => {
-    if (user) {
-      const check = user[0]?.myfavourites.some(({ _id }) => _id == id);
-      setIsFavorited(check);
-    }
-  }, [user, id]);
+export function Tally({ owned, inCart, favourite }) {
+  if (owned) return <span className="tally"><span className="lamp lamp-owned" />Owned</span>;
+  if (inCart) return <span className="tally"><span className="lamp lamp-cart" />In cart</span>;
+  if (favourite) return <span className="tally"><span className="lamp lamp-fav" />Saved</span>;
+  return null;
+}
 
-  // Function to handle favorite icon click
-  const handleFavoriteClick = async (event) => {
-    event.preventDefault() // Prevent the Link from triggering
-    if (!isFavorited) {
-      try {
-        let res = await axios.post("/addfavourite", { email, id });
-        if (res.data === 'save') {
-          Toast('Add into Your Favorites List!😍', 1300)
-          setFav((perviousState) => perviousState + 1)
-          setIsFavorited(true); // Update the state if successfully added to favorites
-        } else {
-          throw new Error('Failed to add');
-        }
-      } catch (error) {
-        ErrorToast('An error occurred while adding to favorites', 2000);
+export default function ServiceCard({ service }) {
+  const { _id: id, img, title, description, price, categorise } = service;
+  const { setFav, setCartItems } = useCart();
+  const { owned, inCart, favourite } = useTally(id);
+  const [busy, setBusy] = useState(false);
+
+  const toggleFavourite = async () => {
+    setBusy(true);
+    try {
+      if (favourite) {
+        await axios.post("/addfavourite/delete", { id });
+        Toast('Removed from favourites', 1400);
+        setFav((n) => n - 1);
+      } else {
+        const res = await axios.post("/addfavourite", { id });
+        if (res.data !== 'save') throw new Error('not saved');
+        Toast('Saved to favourites', 1300);
+        setFav((n) => n + 1);
       }
-    } else {
-      await axios.post("/addfavourite/delete", { email, id });
-      ErrorToast('Remove from the Favourite List', 1400);
-      setFav((perviousState) => perviousState - 1)
-      setIsFavorited(false); // Update the state if successfully added to favorites
+    } catch {
+      ErrorToast('Could not update favourites. Try again.', 2000);
+    } finally {
+      setBusy(false);
     }
   };
 
-  // Display a loading spinner if the user data is not available
-  if (!user) {
-    return <Spinner animation="border" />;
-  }
+  const addToCart = async () => {
+    setBusy(true);
+    try {
+      await axios.post('/addcart', { id });
+      Toast('Added to your cart', 1300);
+      setCartItems((n) => n + 1);
+    } catch {
+      ErrorToast('Could not add to cart. Try again.', 2000);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
-    <Card className={`border-0 w-[340px] h-[500px] m-auto transition duration-500 ease-in-out hover:scale-105 shadow-2xl ${LightMode ? "hover:shadow-[0_0px_22px_3px_rgba(0,255,255,1)]" : "hover:shadow-[0_0px_40px_1px_rgba(0,0,0,1)]"} ${LightMode ? "bg-dark" : "bg-white"} ${LightMode ? "text-white" : "text-gray-700"} relative rounded-xl`}>
-
-      {/* Favorite Icon */}
-      <FaRegHeart
-        style={{ position: 'absolute', top: '10px', right: '10px', color: isFavorited ? '#ff0055' : '#262626' }}
-        className='text-3xl m-3 cursor-pointer transition-transform duration-200 hover:scale-[1.2]'
-        onClick={handleFavoriteClick}
-      />
-      <Link to={`/services/${id}`}>
-        {<Badge bg={color} className='absolute top-[-13px] left-[15px] text-sm font-extrabold'>{status}</Badge>}
-        <Card.Img variant="top" src={img && img} className='h-[300px] object-fill' />
-        <Card.Body className='p-4'>
-          <Card.Title className='bg-clip-text text-xl font-bold text-transparent bg-gradient-to-r from-teal-400 to-yellow-400' >{title && title}</Card.Title>
-          <Card.Text>{description && description.slice(0, 150) + '...'}<span className='text-blue-600 text-xl font-bold hover:underline'>(More)</span></Card.Text>
-          {btn && <Button className='bg-blue-500 text-white mt-2'>Continue</Button>}
-        </Card.Body>
+    <article className="svc">
+      <Link to={`/services/${id}`} className="svc-media" aria-label={title}>
+        <img src={img} alt="" loading="lazy" />
+        <Tally owned={owned} inCart={inCart} favourite={favourite} />
+        <span className="l3" aria-hidden="true">
+          <span className="tab-red">{categoryLabel(categorise)}</span>
+          <span className="strap">{title}</span>
+        </span>
       </Link>
-    </Card>
+      <button type="button" className="fav-btn" aria-pressed={!!favourite} disabled={busy}
+        aria-label={favourite ? `Remove ${title} from favourites` : `Save ${title} to favourites`} onClick={toggleFavourite}>
+        <LuHeart size={17} fill={favourite ? 'currentColor' : 'none'} />
+      </button>
+      <div className="svc-body">
+        <p className="svc-desc">{description}</p>
+        <div className="svc-meta">
+          <Price price={price} />
+          {owned ? <Link to="/mypurchase" className="btn btn-sm">Watch</Link>
+            : inCart ? <Link to="/addcart" className="btn btn-sm">View cart</Link>
+              : <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={addToCart}>Add to cart</button>}
+        </div>
+      </div>
+    </article>
   );
 }

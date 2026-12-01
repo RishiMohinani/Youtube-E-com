@@ -1,32 +1,19 @@
-import React from 'react';
-import { ListItem } from '@mui/material';
-import HomeIcon from '@mui/icons-material/Home';
-import InfoIcon from '@mui/icons-material/Info';
-import ContactMailIcon from '@mui/icons-material/ContactMail';
-import { useNavigate } from 'react-router-dom';
-import { useCart } from '../src/context/CartContext';
+import { NavLink } from 'react-router-dom';
+import { LuHouse, LuShoppingBag, LuReceipt, LuUser } from 'react-icons/lu';
 
-const MobileMenu = () => {
-  const navigate = useNavigate();
-  const { LightMode } = useCart()
+// Bottom tab bar on small screens; the top bar keeps search, cart and favourites.
+export default function MobileTabBar() {
+  const items = [
+    ['/home', 'Services', LuHouse],
+    ['/mypurchase', 'Purchases', LuShoppingBag],
+    ['/orderhistory', 'Orders', LuReceipt],
+    ['/myprofile', 'Profile', LuUser],
+  ];
   return (
-    <div className={`flex justify-around items-center ${LightMode ? "bg-slate-950 text-white" : "bg-white text-dark"} shadow-md fixed bottom-0 left-0 right-0 z-50 px-2 py-0 md:hidden`}>
-      <ListItem onClick={() => navigate('/home')} className="flex flex-col items-center transition ease-in-out active:scale-90 cursor-pointer">
-        <HomeIcon className="text-blue-600" />
-        <p className='text-sm font-bold'>Home</p>
-      </ListItem>
-
-      <ListItem onClick={() => navigate('/contactus')} className="flex flex-col items-center transition ease-in-out active:scale-90 cursor-pointer">
-        <ContactMailIcon className="text-red-600 text-sm" />
-        <p>Contact Us</p>
-      </ListItem>
-
-      <ListItem onClick={() => navigate('/aboutus')} className="flex flex-col items-center transition ease-in-out active:scale-90 cursor-pointer">
-        <InfoIcon />
-        <p>About Us</p>
-      </ListItem>
-    </div>
+    <nav className="oa-tabbar" aria-label="Main">
+      {items.map(([to, label, Icon]) => (
+        <NavLink key={to} to={to}><Icon size={20} aria-hidden="true" />{label}</NavLink>
+      ))}
+    </nav>
   );
-};
-
-export default MobileMenu;
+}

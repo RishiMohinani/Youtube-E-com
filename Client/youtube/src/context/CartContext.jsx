@@ -2,47 +2,42 @@ import axios from 'axios';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useCookies } from 'react-cookie';
 import { useNavigate } from 'react-router-dom';
-import ShimmerHeader from '../../ShimmerEffect/ShimmerHeader'
-import ShimmerContent from '../../ShimmerEffect/ShimmerContent'
+import { CardSkeletons, Logo } from '../../components/ui';
 
 // Create the Cart context
 const CartContext = createContext();
 // Create a provider component
 export const CartProvider = ({ children }) => {
-  // navigate
   const Navigate = useNavigate()
   // Header badges update here
-  const [cartItems, setCartItems] = useState(0); // Initialize with a default value of 0
+  const [cartItems, setCartItems] = useState(0);
   const [fav, setFav] = useState(0)
   // open for the review modal
   const [open, setOpen] = useState(false)
-  // Services products
+  // full catalogue; filtering and search happen on the services page
   const [services, setServices] = useState([]);
+  const [category, setCategory] = useState('all')
+  const [query, setQuery] = useState('')
   // USER data
   const [user, setUser] = useState();
   // review added
   const [add, setAdd] = useState(0)
-  // isExploding
   const [isExploding, setIsExploding] = useState(false);
-  // light mode
+  // true = dark theme (name kept from the stored `lightMode` field)
   const [LightMode, setLightMode] = useState()
-  // before purchase items lenght
+  // items bought in the latest checkout, marked "new" on My Purchases
   const [LengthCart, setLengthCart] = useState([])
 
   const [cookies, setCookie, removeCookie] = useCookies(['token']);
 
   const [loading, setLoading] = useState(true);
-  // sorting update here
   const [sort, setSort] = useState("Default")
 
   // Fetch services (again after a review is added, since reviews live on the products)
   useEffect(() => {
-    axios.post("/services").then(({ data: servicesData }) => {
-      let Status = [...servicesData].slice(0, 3).map(p => ({ ...p, status: "New", color: "primary" }))
-      let Status2 = [...servicesData].slice(3, 6).map(p => ({ ...p, status: "Trending🔥", color: "warning" }))
-      servicesData.splice(0, 6, ...Status.concat(Status2))
-      setServices(servicesData);
-    }).catch((error) => console.error("Error fetching services:", error))
+    axios.post("/services")
+      .then(({ data }) => setServices(data))
+      .catch((error) => console.error("Error fetching services:", error))
   }, [add]);
 
   // Fetch user data
@@ -72,6 +67,11 @@ export const CartProvider = ({ children }) => {
     }
   };
 
+  // apply the theme to the whole document, so the shell and browser surfaces follow it
+  useEffect(() => {
+    document.documentElement.dataset.theme = LightMode ? 'dark' : 'light'
+  }, [LightMode])
+
   // save the theme only once a user is loaded and the mode differs from what is stored
   useEffect(() => {
     if (!user?.[0] || LightMode === undefined || LightMode === user[0].lightMode) return
@@ -85,12 +85,12 @@ export const CartProvider = ({ children }) => {
   }, [cookies, cartItems, fav, add]);
 
   return (
-    <CartContext.Provider value={{ cartItems, setCartItems, services, setServices, user, setUser, cookies, removeCookie, fav, setFav, open, setOpen, setAdd, isExploding, setIsExploding, LightMode, setLightMode, LengthCart, setLengthCart, sort, setSort }}>
+    <CartContext.Provider value={{ cartItems, setCartItems, services, setServices, user, setUser, cookies, removeCookie, fav, setFav, open, setOpen, setAdd, isExploding, setIsExploding, LightMode, setLightMode, LengthCart, setLengthCart, sort, setSort, category, setCategory, query, setQuery }}>
       {/* pages read user[0], so wait until the user has loaded */}
       {loading || !user?.[0] ?
         <>
-          <ShimmerHeader />
-          <ShimmerContent />
+          <div className="oa-bar"><div className="oa-wrap"><Logo /></div></div>
+          <main className="oa-wrap oa-main"><CardSkeletons /></main>
         </>
         : children}
     </CartContext.Provider >

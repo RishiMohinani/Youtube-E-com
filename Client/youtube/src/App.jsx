@@ -1,9 +1,7 @@
-import 'bootstrap/dist/css/bootstrap.min.css';
 import 'react-toastify/dist/ReactToastify.css';
 import { ToastContainer } from 'react-toastify';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { lazy } from 'react';
-import './App.css';
 
 import Login from './Login.jsx';
 import Signup from './Signup.jsx';

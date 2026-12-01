@@ -97,7 +97,7 @@ app.post('/signup', handle(async (req, res) => {
         return res.status(400).send('invalid_data')
     }
     if (await user.exists({ email })) return res.send("user_already_exist")
-    const profilePic = gender == "Male" ? "https://yt3.ggpht.com/a/AATXAJzFE_5zKBk19JRw6RbSvLseEhNrI0W5qfPjoQ=s900-c-k-c0xffffffff-no-rj-mo" : "https://mdbcdn.b-cdn.net/img/Photos/new-templates/bootstrap-chat/ava1-bg.webp"
+    const profilePic = gender == "Male" ? "https://i.pinimg.com/originals/be/2d/30/be2d307e7f0004d3b014ee1120756a93.png" : "https://mdbcdn.b-cdn.net/img/Photos/new-templates/bootstrap-chat/ava1-bg.webp"
     await user({ profilePic, firstName, lastName, email, gender, number, password: await hashPassword(password) }).save()
     signupMail(email, firstName, lastName)
     res.send('signup_done')

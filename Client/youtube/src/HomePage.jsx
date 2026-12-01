@@ -1,27 +1,21 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { useCookies } from 'react-cookie';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { CartProvider } from './context/CartContext.jsx'
 import ExtraCompo from './ExtraCompo.jsx';
-import "../src/App.css"
 
-
-export default function () {
-    let Navigate = useNavigate()
+export default function HomePage() {
+    const navigate = useNavigate()
+    const { pathname } = useLocation()
     const [cookies] = useCookies()
     useEffect(() => {
-        if (!cookies.token) {
-            Navigate('/login')
-        }
-        else {
-            Navigate('/home')
-        }
+        if (!cookies.token) navigate('/login')
+        // only the bare root redirects; deep links and reloads stay on their page
+        else if (pathname === '/') navigate('/home')
     }, [])
     return (
-        <>
-            <CartProvider>
-                <ExtraCompo />
-            </CartProvider>
-        </>
+        <CartProvider>
+            <ExtraCompo />
+        </CartProvider>
     )
 }

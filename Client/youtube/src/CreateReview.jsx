@@ -1,63 +1,55 @@
-import React, { useState } from 'react';
-import { TextField, Button, Box, Typography, Rating, Card, CardContent } from '@mui/material';
-import { useCart } from './context/CartContext';
+import { useState } from 'react';
 import axios from 'axios';
+import { LuStar } from 'react-icons/lu';
+import { useCart } from './context/CartContext';
 import { Toast } from '../components/SuccessToast';
+import { ErrorToast } from '../components/ErrorToast';
 
 export default function WriteReviewPage({ id }) {
   const { user, setOpen, setAdd } = useCart()
-  const [reviewData, setReviewData] = useState({
-    id: `${id}`,
-    profilePic: `${user[0].profilePic}`,
-    name: `${user[0].firstName} ${user[0].lastName}`,
-    review: '',
-    rating: 0,
-  });
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setReviewData((prevData) => ({
-      ...prevData,
-      [name]: value,
-    }));
-  };
-
-  const handleRatingChange = (event, newValue) => {
-    setReviewData((prevData) => ({
-      ...prevData,
-      rating: newValue,
-    }));
-  };
+  const [review, setReview] = useState('')
+  const [rating, setRating] = useState(0)
+  const [busy, setBusy] = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    // Here you can send the data to a backend or display it in the app.
-    await axios.post("/review", { reviewData }).then((r) => {
+    if (!rating) return ErrorToast('Pick a star rating first', 2000)
+    setBusy(true)
+    try {
+      await axios.post("/review", { reviewData: { id, review, rating } })
       setOpen(false)
-      Toast('Review Submitted', 1000)
+      Toast('Review posted', 1200)
       setAdd(p => p + 1)
-    })
+    } catch {
+      ErrorToast('Could not post your review. Try again.', 2000)
+    } finally {
+      setBusy(false)
+    }
   };
-  if (!user) {
-    return
-  }
+
   return (
-    <div className='p-5 w-100 m-auto text-center border-0'>
-      <Typography variant="h4" gutterBottom>
-        Write a Review
-      </Typography>
-      <form onSubmit={handleSubmit}>
-        <TextField fullWidth label="Your Name (Read only)" name="name" value={reviewData.name} onChange={handleInputChange} margin="normal" disabled />
-        <TextField fullWidth label="Your Review" name="review" value={reviewData.review} onChange={handleInputChange} margin="normal" required multiline rows={4} />
-        <Box marginY={2}>
-          <Typography component="legend">Rating</Typography>
-          <Rating name="rating" value={reviewData.rating} onChange={handleRatingChange} size='large' />
-          <Typography component="legend">Out of 5</Typography>
-        </Box>
-        <Button variant="contained" color="primary" type="submit">
-          Submit Review
-        </Button>
-      </form>
-    </div>
+    <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 18 }}>
+      <p className="oa-muted">Posting as <b style={{ color: 'var(--ink)' }}>{user[0].firstName} {user[0].lastName}</b></p>
+      <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+        <legend className="oa-label" style={{ marginBottom: 6 }}>Rating</legend>
+        <div className="star-input">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <label key={n} className={n <= rating ? 'on' : ''}>
+              <input type="radio" name="rating" value={n} checked={rating === n} onChange={() => setRating(n)} aria-label={`${n} star${n > 1 ? 's' : ''}`} />
+              <LuStar size={30} fill={n <= rating ? 'currentColor' : 'none'} />
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label className="field">
+        <span>Your review</span>
+        <textarea className="textarea" value={review} onChange={(e) => setReview(e.target.value)} required maxLength={1000}
+          placeholder="What did this service help your channel with?" />
+      </label>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+        <button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button>
+        <button type="submit" className="btn btn-primary" disabled={busy}>{busy && <span className="spin" />}Post review</button>
+      </div>
+    </form>
   );
 }

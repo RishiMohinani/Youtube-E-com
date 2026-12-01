@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import axios from 'axios'
 import App from './App.jsx'
 import './index.css'
+import './theme.css'
 
 // All API calls use relative paths; point VITE_API_URL at the deployed server in production.
 axios.defaults.baseURL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
