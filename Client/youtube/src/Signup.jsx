@@ -65,9 +65,14 @@ export default function SignUp() {
         setLoading(previousState => !previousState)
         return;
       }
+      if (password.value.trim().length < 6) {
+        ErrorToast('Password must be at least 6 characters', 2000);
+        setLoading(previousState => !previousState)
+        return;
+      }
       if (password.value == confirm.value) {
         let data = { firstName: (firstName.value).trim(), lastName: (lastName.value).trim(), number: (number.value).trim(), email: (email.value).trim(), gender: (gender.value).trim(), password: (password.value).trim(), confirm: (confirm.value).trim() }
-        axios.post('https://youtube-e-com-backend.onrender.com/signup', data).then((res) => {
+        axios.post('/signup', data).then((res) => {
           if (res.data == 'user_already_exist') {
             setLoading(previousState => !previousState)
             ErrorToast('Email Already Exist', 2000)
@@ -76,6 +81,10 @@ export default function SignUp() {
             navigate('/login')
             Toast('🥳New Account Created🎉', 2000)
           }
+        }).catch((error) => {
+          setLoading(previousState => !previousState)
+          ErrorToast('Signup failed. Please try again later.', 2000)
+          console.error('Signup failed:', error)
         })
         return;
       }

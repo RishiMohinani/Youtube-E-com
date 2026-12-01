@@ -35,7 +35,7 @@ function BasicExample() {
 
     const Addcart = async () => {
         try {
-            await axios.post('https://youtube-e-com-backend.onrender.com/addcart', { id, cookies });
+            await axios.post('/addcart', { id, cookies });
             setBtn(true);
             Toast('Add into your Cart', 1300)
             setCartItems((prevCount) => prevCount + 1);

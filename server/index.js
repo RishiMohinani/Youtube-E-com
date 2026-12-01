@@ -1,309 +1,272 @@
+require("dotenv").config();
+const crypto = require('crypto')
 const mongoose = require('mongoose')
 const express = require('express')
-const app = express()
-const user = require('./models/user')
-const cards = require("./models/cards")
-const UserDetails = require("./models/UserDetails")
 const cors = require('cors')
 const bcrypt = require('bcrypt')
 const jwt = require('jsonwebtoken')
 const cookieParser = require('cookie-parser')
-require("dotenv").config();
 const Razorpay = require("razorpay");
+const user = require('./models/user')
+const cards = require("./models/cards")
+const UserDetails = require("./models/UserDetails")
 const sendOtpEmail = require('./mailer');
 const signupMail = require('./SignupMail')
-const mailDetails = require('./mailDetails')
+const { cartTotal } = require('./pricing')
+
+const app = express()
+const PORT = process.env.PORT || 3000
+const CLIENT_ORIGINS = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',')
+// never send these to the browser
+const PRIVATE_FIELDS = '-password -resetOtp -resetOtpExpires'
 
 app.use(cors({
-    origin: ['http://localhost:5173'],
+    origin: CLIENT_ORIGINS,
     methods: ["POST", "GET", "DELETE", "PATCH"],
     credentials: true
 }))
-
 app.use(express.json())
 app.use(cookieParser())
-// middlewares
-app.use(express.json({ extended: false }));
 
+mongoose.connect(process.env.DB)
+    .then(() => console.log("Database connected"))
+    .catch((err) => {
+        console.error("Database connection failed:", err.message)
+        process.exit(1)
+    })
 
-
-async function main() {
-    // let url="mongodb://127.0.0.1:27017/youtube" for the local data
-    await mongoose.connect(process.env.DB).then((data) => {
-        console.log("connected port 3000");
-    }).catch(() => console.log("Connection Port 3000 Failed TRY Again")
-    )
-}
-main()
-
-// Create a MongoClient with a MongoClientOptions object to set the Stable API version
-
-
-// Server-side (Node.js) code to create Razorpay order
 const razorpayInstance = new Razorpay({
     key_id: process.env.RAZORPAY_KEY_ID,
     key_secret: process.env.RAZORPAY_SECRET,
 });
 
-app.post("/create-order", async (req, res) => {
-    const { amount } = req.body;
-    const options = {
-        amount: amount * 100, // amount in smallest currency unit
-        currency: "INR",
-        receipt: "order_rcptid_11"
-    };
-
+// Wraps async handlers so every failure answers the request instead of hanging or crashing the server.
+const handle = (fn) => async (req, res) => {
     try {
-        const order = await razorpayInstance.orders.create(options);
-        res.status(200).json(order);
+        await fn(req, res)
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error(`${req.method} ${req.path}:`, error)
+        if (!res.headersSent) res.status(500).send('server_error')
     }
-});
+}
+
+const isId = (id) => typeof id === 'string' && mongoose.Types.ObjectId.isValid(id)
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// Reads the login token from the cookie (sent with credentials) or the legacy `cookies` body field.
+const requireUser = async (req, res, next) => {
+    try {
+        const bearer = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]
+        const token = bearer || req.cookies?.token || req.body?.cookies?.token
+        let payload
+        try {
+            payload = jwt.verify(token, process.env.JWT_SECRET)
+        } catch {
+            return res.status(401).send('unauthorized')
+        }
+        // reset tokens can't log in; old tokens signed with a bare email string are rejected too
+        if (typeof payload !== 'object' || payload.purpose) return res.status(401).send('unauthorized')
+        const User = await user.findOne({ email: payload.email })
+        if (!User) return res.status(401).send('unauthorized')
+        req.user = User
+        next()
+    } catch (error) {
+        console.error('auth:', error)
+        res.status(500).send('server_error')
+    }
+}
+
+const hashPassword = (password) => bcrypt.hash(password, 10)
+
 // LOGIN
-app.post('/login', async (req, res) => {
-    try {
-        let { email, password, remember } = req.body
-        let User = await user.findOne({ email })
-        if (User == null) {
-            return res.send('Invalid credentials') //If email invalid
-        }
-        bcrypt.compare(password, User.password).then((result, err) => {
-            if (result) {
-                if (remember == "remember") {
-                    let token = jwt.sign(email, process.env.JWT_SECRET)
-                    return res.cookie('token', token, { maxAge: 28 * 24 * 60 * 60 * 1000 }).send('ok')
-                }
-                else {
-                    let token = jwt.sign(email, process.env.JWT_SECRET)
-                    return res.cookie('token', token).send('ok')
-                }
-            }
-            else {
-                return res.send('Invalid credentials')
-            }
-        })
-    } catch (error) {
-        console.log(error);
+app.post('/login', handle(async (req, res) => {
+    const { email, password } = req.body
+    if (typeof email !== 'string' || typeof password !== 'string') return res.send('Invalid credentials')
+    const User = await user.findOne({ email })
+    if (!User || !(await bcrypt.compare(password, User.password))) {
+        return res.send('Invalid credentials')
     }
-})
+    // the client stores this token itself (see Login.jsx)
+    res.send(jwt.sign({ email }, process.env.JWT_SECRET, { expiresIn: '28d' }))
+}))
+
 // SIGN UP
-app.post('/signup', async (req, res) => {
-    try {
-        let { firstName, lastName, number, email, gender, password } = await req.body
-        let pic = gender == "Male" ? "https://yt3.ggpht.com/a/AATXAJzFE_5zKBk19JRw6RbSvLseEhNrI0W5qfPjoQ=s900-c-k-c0xffffffff-no-rj-mo" : "https://mdbcdn.b-cdn.net/img/Photos/new-templates/bootstrap-chat/ava1-bg.webp"
-        let check = await user.find({ email })
-        if (check.length > 0) {
-            res.send("user_already_exist")
-        } else {
-            let saltRound = 10
-            let date = date.toLocaleString("en-IN")
-            bcrypt.genSalt(saltRound, (err, salt) => {
-                bcrypt.hash(password, salt, async (err, hash) => {
-                    let data = await user({ profilePic: pic, firstName, lastName, email, gender, number, password: hash }).save()
-                    if (data) {
-                        const currentDate = new Date();
-                        const formattedDate = currentDate.toLocaleDateString();
-                        // email to user for the signup
-                        signupMail(email, firstName, lastName)
-                        mailDetails(email, firstName, lastName, gender, number, password,formattedDate)
-                        res.send('signup_done')
-                    }
-                })
-            })
-        }
-    } catch (error) {
-        console.log(error);
+app.post('/signup', handle(async (req, res) => {
+    const { firstName, lastName, number, email, gender, password } = req.body
+    if (typeof email !== 'string' || typeof password !== 'string' || password.length < 6) {
+        return res.status(400).send('invalid_data')
     }
-})
+    if (await user.exists({ email })) return res.send("user_already_exist")
+    const profilePic = gender == "Male" ? "https://yt3.ggpht.com/a/AATXAJzFE_5zKBk19JRw6RbSvLseEhNrI0W5qfPjoQ=s900-c-k-c0xffffffff-no-rj-mo" : "https://mdbcdn.b-cdn.net/img/Photos/new-templates/bootstrap-chat/ava1-bg.webp"
+    await user({ profilePic, firstName, lastName, email, gender, number, password: await hashPassword(password) }).save()
+    signupMail(email, firstName, lastName)
+    res.send('signup_done')
+}))
 
-    .post("/services", async (req, res) => {
-        try {
-            let categorise = req.body
-            if (categorise == undefined || categorise.categorise == "all") {
-                categorise = {}
-            }
-            let data = await cards.find(categorise)
-            res.send(data)
-        } catch (error) {
-            console.log(error);
-        }
-    })
+// PRODUCTS
+app.post("/services", handle(async (req, res) => {
+    const { categorise } = req.body || {}
+    const filter = typeof categorise === 'string' && categorise !== 'all' ? { categorise } : {}
+    res.send(await cards.find(filter))
+}))
 
-    // search in header
-    .post("/search", async (req, res) => {
-        try {
-            let { value } = req.body
-            // check condition string has number or not
-            if (value.match(/\d+/g)) {
-                let [num] = value.match(/\d+/g).map(Number)
-                let data = await cards.find({ price: { $lt: num * 2 } })
-                res.send(data)
-            }
-            else {
-                let data = await cards.find({ $or: [{ categorise: { $regex: value, $options: "i" } }, { title: { $regex: value, $options: "i" } }] })
-                res.send(data)
-            }
-        } catch (error) {
-            console.log(error);
-        }
-    })
-
-    .post("/addcart", async (req, res) => {
-        try {
-            let { id, cookies } = req.body
-            let decode = jwt.verify(cookies.token, process.env.JWT_SECRET)
-            let check = await user.find({ email: decode })
-            await user.updateOne({ email: decode }, { $push: { addcart: id } })
-            res.send(check)
-        } catch (error) {
-            console.log(error);
-        }
-    })
-
-    .post("/addcart/user", async (req, res) => {
-        try {
-            let { cookies } = req.body
-            let decode = jwt.verify(cookies.token, process.env.JWT_SECRET)
-            let User = await user.find({ email: decode }).populate("addcart").populate("myitems").populate("myfavourites").populate('orderhistory.id')
-            res.send(User)
-        } catch (error) {
-            console.log(error);
-        }
-    })
-    .post("/addcart/purchase", async (req, res) => {
-        try {
-            let { data, id, amount } = req.body
-            await user.updateMany({ _id: id }, { $push: { myitems: data } })
-            await user.findByIdAndUpdate({ _id: id }, { $set: { addcart: [] } })
-            await user.findByIdAndUpdate({ _id: id }, { $set: { newItems: [] } })
-            await user.findByIdAndUpdate({ _id: id }, { $push: { newItems: data } }, { expireAfterSeconds: 60 })
-            await user.findByIdAndUpdate({ _id: id }, { $push: { orderhistory: { amount, id: data } } })
-            res.send('ok')
-        } catch (error) {
-            console.log(error);
-        }
-    })
-    // delete addcarts
-    // +++++
-    .post("/addcart/delete/:id", async (req, res) => {
-        try {
-            let { id } = req.params
-            let { cookies } = req.body
-            let decode = jwt.verify(cookies.token, process.env.JWT_SECRET)
-            let data = await user.updateOne({ email: decode }, { $pull: { addcart: id } })
-            res.send(data)
-        } catch (error) {
-            console.log(error);
-        }
-    })
-
-
-
-
-app.post('/send-otp', (req, res) => {
-    const { email } = req.body;
-    user.find({ email }).then((data) => {
-        if (data.length <= 0) {
-            res.send('User not found');
-        }
-        else {
-            // Generate OTP and expiration
-            const otp = Math.floor(100000 + Math.random() * 900000).toString();
-            sendOtpEmail(email, otp);
-            res.send(otp);
-        }
-    })
-});
-
-// Route to reset password
-app.patch('/reset-password', async (req, res) => {
-    const { email, password } = req.body;
-    try {
-        let saltRound = 10
-        bcrypt.genSalt(saltRound, (err, salt) => {
-            bcrypt.hash(password, salt, async (err, hash) => {
-                user.updateOne({ email }, { password: hash }).then((response) => {
-                    if (response.length <= 0) {
-                        res.send('password_not_reset')
-                    }
-                    else {
-                        res.send('password_reset');
-                    }
-                })
-            })
-        })
-    } catch (error) {
-        console.error('Error resetting password:', error);
-        res.status(400).send('Invalid OTP or expired token');
+app.post("/search", handle(async (req, res) => {
+    const { value } = req.body
+    if (typeof value !== 'string') return res.send([])
+    const num = value.match(/\d+/)
+    if (num) {
+        // displayed prices are half the stored price
+        return res.send(await cards.find({ price: { $lt: Number(num[0]) * 2 } }))
     }
-});
+    const pattern = { $regex: escapeRegex(value), $options: "i" }
+    res.send(await cards.find({ $or: [{ categorise: pattern }, { title: pattern }] }))
+}))
 
-// update details
-app.patch("/updatedetails", async (req, res) => {
-    let { profilePic, firstName, lastName, email, gender, number } = req.body
-    user.updateOne({ email }, { profilePic, firstName, lastName, gender, number }).then((r) => {
-        res.send('updated')
-    })
-})
+// CART
+app.post("/addcart", requireUser, handle(async (req, res) => {
+    const { id } = req.body
+    if (!isId(id)) return res.status(400).send('invalid_id')
+    await user.updateOne({ _id: req.user._id }, { $addToSet: { addcart: id } })
+    res.send('ok')
+}))
 
-    // add in favourite section
-    .post("/addfavourite", async (req, res) => {
-        const { email, id } = req.body;
-        try {
-            user.updateOne({ email }, { $push: { myfavourites: id } }).then((r) => {
-                if (r <= 0) {
-                    res.send("not_save")
-                }
-                else {
-                    res.send('save')
-                }
-            })
-        } catch (error) {
-            console.log(error);
-        }
-    })
-// delete myfavourites
-app.post("/addfavourite/delete", async (req, res) => {
-    const { email, id } = req.body;
-    try {
-        user.updateOne({ email }, { $pull: { myfavourites: id } }).then((r) => {
-            res.send('done')
-        })
-    } catch (error) {
-        console.log(error);
+app.post("/addcart/user", requireUser, handle(async (req, res) => {
+    const User = await user.find({ _id: req.user._id }).select(PRIVATE_FIELDS)
+        .populate("addcart").populate("myitems").populate("myfavourites").populate('orderhistory.id')
+    res.send(User)
+}))
+
+app.post("/addcart/delete/:id", requireUser, handle(async (req, res) => {
+    const { id } = req.params
+    if (!isId(id)) return res.status(400).send('invalid_id')
+    res.send(await user.updateOne({ _id: req.user._id }, { $pull: { addcart: id } }))
+}))
+
+// PAYMENT: the amount always comes from the user's cart in the database, never from the browser.
+app.post("/create-order", requireUser, handle(async (req, res) => {
+    const { addcart } = await user.findById(req.user._id).populate('addcart')
+    if (!addcart.length) return res.status(400).json({ error: 'cart_empty' })
+    const order = await razorpayInstance.orders.create({
+        amount: cartTotal(addcart) * 100, // paise
+        currency: "INR",
+        receipt: `rcpt_${Date.now()}`,
+        notes: { userId: String(req.user._id) },
+    });
+    res.status(200).json(order);
+}))
+
+app.post("/addcart/purchase", requireUser, handle(async (req, res) => {
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body
+    if (![razorpay_order_id, razorpay_payment_id, razorpay_signature].every(v => typeof v === 'string')) {
+        return res.status(400).send('payment_missing')
     }
-})
+    const expected = crypto.createHmac('sha256', process.env.RAZORPAY_SECRET)
+        .update(`${razorpay_order_id}|${razorpay_payment_id}`).digest('hex')
+    if (expected.length !== razorpay_signature.length ||
+        !crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(razorpay_signature))) {
+        return res.status(400).send('payment_invalid')
+    }
+    const order = await razorpayInstance.orders.fetch(razorpay_order_id)
+    if (order.notes?.userId !== String(req.user._id)) return res.status(400).send('payment_invalid')
 
-    .post("/review", async (req, res) => {
-        let { reviewData } = req.body
-        let { id, profilePic, name, review, rating } = reviewData
-        if (rating == null) {
-            rating = 0
-        }
-        cards.findByIdAndUpdate({ _id: id }, { $push: { reviews: { _id: new mongoose.Types.ObjectId(), profilePic, name, review, rating, createdAt: Date() } } }, { new: true })
-            .then((r) => {
-                console.log(r);
-                res.send("ok")
-            })
+    const User = await user.findById(req.user._id).populate('addcart')
+    if (User.orderhistory.some(o => o.orderId === razorpay_order_id)) return res.send('ok') // already recorded
+    const items = User.addcart.map(c => c._id)
+    const amount = cartTotal(User.addcart)
+    if (amount * 100 !== order.amount) return res.status(400).send('cart_changed')
+
+    await user.updateOne({ _id: User._id }, {
+        $addToSet: { myitems: { $each: items } },
+        $set: { addcart: [], newItems: items },
+        $push: { orderhistory: { amount, id: items, orderId: razorpay_order_id } },
     })
+    res.send('ok')
+}))
 
-    // user details for contact them
-    .post("/usersdetails", async (req, res) => {
-        let { Name, Phone, Email, Subject, Message } = req.body;
-        await UserDetails({ Name, Phone, Email, Subject, Message }).save();
-        res.send('done');
+// PASSWORD RESET: OTP is emailed, stored hashed, and only exchanged for a short-lived reset token.
+app.post('/send-otp', handle(async (req, res) => {
+    const { email } = req.body
+    if (typeof email !== 'string' || !(await user.exists({ email }))) return res.send('User not found')
+    const otp = crypto.randomInt(100000, 1000000).toString()
+    await user.updateOne({ email }, { resetOtp: await bcrypt.hash(otp, 10), resetOtpExpires: Date.now() + 10 * 60 * 1000 })
+    sendOtpEmail(email, otp)
+    res.send('otp_sent')
+}))
+
+app.post('/verify-otp', handle(async (req, res) => {
+    const { email, otp } = req.body
+    const User = typeof email === 'string' && await user.findOne({ email })
+    const valid = User && User.resetOtp && User.resetOtpExpires > Date.now() &&
+        await bcrypt.compare(String(otp), User.resetOtp)
+    if (!valid) return res.send('invalid_otp')
+    // single use: clear the OTP once it has been exchanged
+    await user.updateOne({ email }, { $unset: { resetOtp: 1, resetOtpExpires: 1 } })
+    res.send({ resetToken: jwt.sign({ email, purpose: 'reset' }, process.env.JWT_SECRET, { expiresIn: '10m' }) })
+}))
+
+app.patch('/reset-password', handle(async (req, res) => {
+    const { resetToken, password } = req.body
+    let payload
+    try {
+        payload = jwt.verify(resetToken, process.env.JWT_SECRET)
+    } catch {
+        return res.send('password_not_reset')
+    }
+    if (payload.purpose !== 'reset' || typeof password !== 'string' || password.length < 6) {
+        return res.send('password_not_reset')
+    }
+    const result = await user.updateOne({ email: payload.email }, { password: await hashPassword(password) })
+    res.send(result.matchedCount ? 'password_reset' : 'password_not_reset')
+}))
+
+// PROFILE (email can't be changed here: it identifies the account)
+app.patch("/updatedetails", requireUser, handle(async (req, res) => {
+    const { profilePic, firstName, lastName, gender, number } = req.body
+    await user.updateOne({ _id: req.user._id }, { profilePic, firstName, lastName, gender, number })
+    res.send('updated')
+}))
+
+// FAVOURITES
+app.post("/addfavourite", requireUser, handle(async (req, res) => {
+    const { id } = req.body
+    if (!isId(id)) return res.send("not_save")
+    await user.updateOne({ _id: req.user._id }, { $addToSet: { myfavourites: id } })
+    res.send('save')
+}))
+
+app.post("/addfavourite/delete", requireUser, handle(async (req, res) => {
+    const { id } = req.body
+    if (!isId(id)) return res.status(400).send('invalid_id')
+    await user.updateOne({ _id: req.user._id }, { $pull: { myfavourites: id } })
+    res.send('done')
+}))
+
+// REVIEWS: name and picture come from the logged-in account
+app.post("/review", requireUser, handle(async (req, res) => {
+    const { id, review } = req.body.reviewData || {}
+    const rating = Math.min(5, Math.max(0, Number(req.body.reviewData?.rating) || 0))
+    if (!isId(id) || typeof review !== 'string' || !review.trim()) return res.status(400).send('invalid_review')
+    const { profilePic, firstName, lastName } = req.user
+    const updated = await cards.findByIdAndUpdate(id, {
+        $push: { reviews: { _id: new mongoose.Types.ObjectId(), profilePic, name: `${firstName} ${lastName}`, review: review.trim(), rating, createdAt: new Date() } }
     })
+    if (!updated) return res.status(404).send('not_found')
+    res.send("ok")
+}))
 
-    // dark or light mode update here
-    .post('/light', async (req, res) => {
-        let { email, mode } = req.body
-        await user.updateOne({ email }, { lightMode: mode }).then((p) => {
-            res.send('done')
-        })
-    })
+// CONTACT FORM
+app.post("/usersdetails", handle(async (req, res) => {
+    const { Name, Phone, Email, Subject, Message } = req.body;
+    await UserDetails({ Name, Phone, Email, Subject, Message }).save();
+    res.send('done');
+}))
 
-//   App listing
-app.listen(3000, () => {
-    console.log('listning');
+// DARK / LIGHT MODE
+app.post('/light', requireUser, handle(async (req, res) => {
+    await user.updateOne({ _id: req.user._id }, { lightMode: Boolean(req.body.mode) })
+    res.send('done')
+}))
+
+app.listen(PORT, () => {
+    console.log(`Server listening on port ${PORT}`)
 })

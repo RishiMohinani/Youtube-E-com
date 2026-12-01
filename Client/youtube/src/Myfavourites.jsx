@@ -13,7 +13,7 @@ function GridExample() {
   const { myfavourites, email } = user[0]
   DisableScrollRestoration()
   const handleFavoriteClick = async (email, id) => {
-    await axios.post("https://youtube-e-com-backend.onrender.com/addfavourite/delete", { email, id });
+    await axios.post("/addfavourite/delete", { email, id });
     ErrorToast('Unfavourited', 1300)
     setFav((perviousState) => perviousState - 1) // Update the state if successfully added to favorites
   }

@@ -30,7 +30,7 @@ function ContactUs() {
     }
 
     try {
-      await axios.post("https://youtube-e-com-backend.onrender.com/usersdetails", { ...data })
+      await axios.post("/usersdetails", { ...data })
       Toast("Submitted", 1000)
       setBool(previousState => !previousState)
       optional.value = ''

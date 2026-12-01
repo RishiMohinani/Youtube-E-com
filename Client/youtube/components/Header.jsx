@@ -46,7 +46,7 @@ export default function PrimarySearchAppBar() {
   
 
   const Categoires = async (categorise) => {
-    const { data: servicesData } = await axios.post("https://youtube-e-com-backend.onrender.com/services", { categorise });
+    const { data: servicesData } = await axios.post("/services", { categorise });
     setServices(servicesData);
     navigate("/home")
     window.scrollTo(400, 400)
@@ -54,7 +54,7 @@ export default function PrimarySearchAppBar() {
   const search = async (e) => {
     if (e.key === "Enter") {
       let value = e.currentTarget.value
-      const { data: servicesData } = await axios.post("https://youtube-e-com-backend.onrender.com/search", { value });
+      const { data: servicesData } = await axios.post("/search", { value });
       setServices(servicesData)
       navigate("/home")
       window.scrollTo(400, 400)
@@ -151,7 +151,7 @@ export default function PrimarySearchAppBar() {
                     <div className="py-2 px-2 block bg-clip-text text-md font-bold hover:text-transparent bg-gradient-to-r from-blue-500 to-purple-500">My Order</div>
                   </Link>
                   <hr />
-                  <div className="py-2 px-2 block bg-clip-text text-md cursor-pointer font-bold hover:text-transparent bg-gradient-to-r from-blue-500 to-purple-500" onClick={() => { removeCookie('token') }}>Logout</div>
+                  <div className="py-2 px-2 block bg-clip-text text-md cursor-pointer font-bold hover:text-transparent bg-gradient-to-r from-blue-500 to-purple-500" onClick={() => { removeCookie('token', { path: '/' }) }}>Logout</div>
                 </div>
                 {/* FAV ICON */}
                 <Link to={'/myfavourites'}>
@@ -211,7 +211,7 @@ export default function PrimarySearchAppBar() {
                       <div className="py-2 px-2 block mx-2 bg-clip-text text-md font-bold hover:text-transparent bg-gradient-to-r from-blue-500 to-purple-500">My Order</div>
                     </Link>
                     <hr />
-                    <div className="py-2 px-2 block mx-2 bg-clip-text text-md font-bold hover:text-transparent bg-gradient-to-r from-blue-500 to-purple-500" onClick={() => { removeCookie('token') }}>Logout</div>
+                    <div className="py-2 px-2 block mx-2 bg-clip-text text-md font-bold hover:text-transparent bg-gradient-to-r from-blue-500 to-purple-500" onClick={() => { removeCookie('token', { path: '/' }) }}>Logout</div>
                   </div>
 
 

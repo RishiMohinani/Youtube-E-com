@@ -52,7 +52,7 @@ export default function SignInSide() {
     };
 
     try {
-      const { data } = await axios.post(`https://youtube-e-com-backend.onrender.com/login`, logInfo)
+      const { data } = await axios.post(`/login`, logInfo)
       if (data == 'Invalid credentials') {
         ErrorToast('INVALID EMAIL OR PASSWORD', 2000)
         setLoading(previousState => !previousState)
@@ -68,7 +68,7 @@ export default function SignInSide() {
           progress: undefined,
           theme: 'light',
         });
-        remember.value == 'remember' ? setCookie('token', data, { maxAge: 28 * 60 * 60 * 1000 }) : setCookie('token', data)
+        remember.value == 'remember' ? setCookie('token', data, { path: '/', maxAge: 28 * 24 * 60 * 60 }) : setCookie('token', data, { path: '/' })
         setTimeout(() => {
           navigate('/home');
           window.location.reload();

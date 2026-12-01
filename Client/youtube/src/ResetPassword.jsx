@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Avatar from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
 import CssBaseline from '@mui/material/CssBaseline';
@@ -9,7 +9,7 @@ import Grid from '@mui/material/Grid';
 import Typography from '@mui/material/Typography';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import axios from 'axios';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ErrorToast } from '../components/ErrorToast';
 import { Toast } from '../components/SuccessToast';
 
@@ -36,17 +36,26 @@ const theme = createTheme({
 export default function ResetPassword() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const { email } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // only reachable after verifying the OTP, which hands over a reset token
+  useEffect(() => {
+    if (!location.state?.resetToken) navigate('/forgot-password', { replace: true });
+  }, [location.state, navigate]);
 
   const handlePasswordReset = async (e) => {
     e.preventDefault();
+    if (password.length < 6) {
+      ErrorToast("Password must be at least 6 characters", 2000)
+      return;
+    }
     if (password !== confirmPassword) {
       ErrorToast("Password Not Match", 2000)
       return;
     }
     try {
-      const res = await axios.patch('https://youtube-e-com-backend.onrender.com/reset-password', { email, password });
+      const res = await axios.patch('/reset-password', { resetToken: location.state?.resetToken, password });
       if (res.data == 'password_reset') {
         navigate('/login');
         Toast('Password Reset Successfully.', 2000)

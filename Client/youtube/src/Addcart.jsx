@@ -17,7 +17,7 @@ export default function Basic() {
   const [UserCard, setUserCard] = useState([]);
   const [cookies] = useCookies();
   const navigate = useNavigate()
-  const { _id, firstName, lastName, email, number, addcart } = user[0]
+  const { firstName, lastName, email, number, addcart } = user[0]
 
   // Calculate the cart totals
   const subtotal = UserCard.reduce((acc, item) => acc + item.price, 0);
@@ -37,7 +37,7 @@ export default function Basic() {
 
   async function del(id) {
     try {
-      await axios.post(`https://youtube-e-com-backend.onrender.com/addcart/delete/${id}`, { cookies });
+      await axios.post(`/addcart/delete/${id}`, { cookies });
       ErrorToast('Deleted', 1200)
       setUserCard(prevUserCard => prevUserCard.filter(d => d._id !== id));
     } catch (error) {
@@ -49,10 +49,11 @@ export default function Basic() {
   async function handleRazorpayPayment() {
     try {
       // Step 1: Create an order on the server
-      const { data: order } = await axios.post("https://youtube-e-com-backend.onrender.com/create-order", { amount: total });
+      // the server prices the order from the cart stored in the database
+      const { data: order } = await axios.post("/create-order");
       // Step 2: Configure Razorpay options
       const options = {
-        key: "rzp_test_wh5dAj2ZhVsw97", // Replace with your actual key from env variable in production
+        key: import.meta.env.VITE_RAZORPAY_KEY_ID || "rzp_test_wh5dAj2ZhVsw97", // must match RAZORPAY_KEY_ID on the server
         amount: order.amount,
         currency: "INR",
         name: "Youtube E-com Services",
@@ -64,7 +65,9 @@ export default function Basic() {
           try {
             const productIds = UserCard.map(({ _id }) => _id);
             // Log the details before sending the purchase request
-            await axios.post("https://youtube-e-com-backend.onrender.com/addcart/purchase", { data: productIds, id: _id, amount: total });
+            // the server verifies Razorpay's signature before recording the purchase
+            const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = response;
+            await axios.post("/addcart/purchase", { razorpay_order_id, razorpay_payment_id, razorpay_signature });
             setLengthCart(productIds)
             setUserCard([]);
             setCartItems(0)
@@ -75,6 +78,7 @@ export default function Basic() {
               setIsExploding((previousState) => !previousState)
             }, 5000)
           } catch (error) {
+            ErrorToast('Payment could not be confirmed. Contact us if you were charged.', 4000)
             console.error("Error finalizing purchase:", error);
           }
         },
@@ -90,6 +94,7 @@ export default function Basic() {
       const razorpay = new window.Razorpay(options);
       razorpay.open();
     } catch (error) {
+      ErrorToast('Could not start the payment. Please try again.', 2000)
       console.error("Error initializing Razorpay payment:", error);
     }
   }

@@ -37,18 +37,16 @@ export default function ForgotPassword() {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
-  const [otpCheck, setOTPCHECK] = useState();
   const navigate = useNavigate();
 
   const handleSendOtp = async (e) => {
     e.preventDefault();
     try {
-      const res = await axios.post('https://youtube-e-com-backend.onrender.com/send-otp', { email });
+      const res = await axios.post('/send-otp', { email });
       if (res.data === 'User not found') {
         ErrorToast('User not found', 2000)
       } else {
         Toast('OTP sent to your email.', 2000)
-        setOTPCHECK(res.data);
         setOtpSent(true);
       }
     } catch (error) {
@@ -59,11 +57,17 @@ export default function ForgotPassword() {
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
-    if (otp == otpCheck) {
-      navigate(`/reset-password/${email}`);
-      Toast('OTP Match Correctly', 1000)
-    } else {
-      ErrorToast('Invalid OTP. Please try again.', 2000)
+    try {
+      const { data } = await axios.post('/verify-otp', { email, otp: otp.trim() });
+      if (data?.resetToken) {
+        navigate(`/reset-password/${encodeURIComponent(email)}`, { state: { resetToken: data.resetToken } });
+        Toast('OTP Match Correctly', 1000)
+      } else {
+        ErrorToast('Invalid or expired OTP. Please try again.', 2000)
+      }
+    } catch (error) {
+      ErrorToast('An error occurred. Please try again later.', 1000)
+      console.error('An error occurred:', error);
     }
   };
 

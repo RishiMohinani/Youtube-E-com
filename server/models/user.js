@@ -1,5 +1,4 @@
 const mongoose = require('mongoose');
-const { type } = require('os');
 const userSchema = new mongoose.Schema({
     profilePic: {
         type: String,
@@ -43,6 +42,9 @@ const userSchema = new mongoose.Schema({
         amount: {
             type: Number
         },
+        orderId: {
+            type: String
+        },
         createdAt: {
             type: Date,
             default: Date.now
@@ -52,6 +54,12 @@ const userSchema = new mongoose.Schema({
     newItems: {
         type: [mongoose.Schema.Types.ObjectId],
         ref: 'cards'
+    }
+    , resetOtp: {
+        type: String
+    }
+    , resetOtpExpires: {
+        type: Number
     }
     , lightMode: {
         type: Boolean
