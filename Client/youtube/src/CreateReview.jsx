@@ -20,8 +20,11 @@ export default function WriteReviewPage({ id }) {
       setOpen(false)
       Toast('Review posted', 1200)
       setAdd(p => p + 1)
-    } catch {
-      ErrorToast('Could not post your review. Try again.', 2000)
+    } catch (error) {
+      const s = error.response?.status
+      if (s === 409) ErrorToast('You have already reviewed this service.', 2500)
+      else if (s === 403) ErrorToast('Only buyers of this service can review it.', 2500)
+      else if (s !== 429) ErrorToast('Could not post your review. Try again.', 2000)
     } finally {
       setBusy(false)
     }

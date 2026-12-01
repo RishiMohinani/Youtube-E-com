@@ -19,7 +19,7 @@ export default function ResetPassword() {
 
   const handlePasswordReset = async (e) => {
     e.preventDefault();
-    if (password.length < 6) return ErrorToast("Password must be at least 6 characters.", 2500)
+    if (password.length < 8) return ErrorToast("Password must be at least 8 characters.", 2500)
     if (password !== confirmPassword) return ErrorToast("The two passwords do not match.", 2500)
     setBusy(true);
     try {
@@ -39,9 +39,9 @@ export default function ResetPassword() {
   };
 
   return (
-    <AuthLayout title="New password" subtitle="Choose a password with at least 6 characters.">
+    <AuthLayout title="New password" subtitle="Choose a password with at least 8 characters. This signs you out on every other device.">
       <form onSubmit={handlePasswordReset} style={{ display: 'grid', gap: 16 }}>
-        <label className="field"><span>New password</span><input className="input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} required autoFocus /></label>
+        <label className="field"><span>New password</span><input className="input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required autoFocus /></label>
         <label className="field"><span>Confirm password</span><input className="input" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required /></label>
         <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>{busy && <span className="spin" />}Save password</button>
       </form>

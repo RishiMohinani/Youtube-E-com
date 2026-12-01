@@ -28,7 +28,7 @@ export const CartProvider = ({ children }) => {
   // items bought in the latest checkout, marked "new" on My Purchases
   const [LengthCart, setLengthCart] = useState([])
 
-  const [cookies, setCookie, removeCookie] = useCookies(['token']);
+  const [cookies, setCookie, removeCookie] = useCookies(['session']);
 
   const [loading, setLoading] = useState(true);
   const [sort, setSort] = useState("Default")
@@ -43,7 +43,7 @@ export const CartProvider = ({ children }) => {
   // Fetch user data
   const fetchData = async () => {
     try {
-      if (cookies && cookies.token != undefined) {
+      if (cookies && cookies.session != undefined) {
         const userDetails = await axios.post("/addcart/user");
         const current = userDetails.data?.[0]
         if (current) {
@@ -58,7 +58,7 @@ export const CartProvider = ({ children }) => {
     } catch (error) {
       // expired or invalid login: drop the token and send the user back to login
       if (error.response?.status === 401) {
-        removeCookie('token', { path: '/' })
+        removeCookie('session', { path: '/' })
         Navigate("/login")
       }
       console.error("Error fetching data:", error);

@@ -5,6 +5,8 @@ import { useCart } from './context/CartContext';
 import DisableScrollRestoration from '../components/DisableScrollRestoration';
 import { Dialog, Empty, categoryLabel } from '../components/ui';
 
+const isYouTubeEmbed = (url) => /^https:\/\/www\.youtube(-nocookie)?\.com\/embed\/[\w-]{11}(\?[\w=&-]*)?$/.test(url || '');
+
 export default function MyPurchases() {
   const { user, isExploding, LengthCart } = useCart();
   const [selected, setSelected] = useState(null);
@@ -52,10 +54,10 @@ export default function MyPurchases() {
       </div>
 
       <Dialog open={!!selected} onClose={() => setSelected(null)} title={selected?.title} wide>
-        {selected?.content ? (
+        {isYouTubeEmbed(selected?.content) ? (
           <div style={{ aspectRatio: '16 / 9', background: '#000' }}>
             <iframe width="100%" height="100%" src={selected.content} title={selected.title} style={{ border: 0 }}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
           </div>
         ) : <p className="oa-muted">No video is attached to this service yet.</p>}
       </Dialog>

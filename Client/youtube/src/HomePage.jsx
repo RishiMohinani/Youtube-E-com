@@ -9,7 +9,7 @@ export default function HomePage() {
     const { pathname } = useLocation()
     const [cookies] = useCookies()
     useEffect(() => {
-        if (!cookies.token) navigate('/login')
+        if (!cookies.session) navigate('/login')
         // only the bare root redirects; deep links and reloads stay on their page
         else if (pathname === '/') navigate('/home')
     }, [])

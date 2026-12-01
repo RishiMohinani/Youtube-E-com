@@ -1,0 +1,13 @@
+const assert = require('assert')
+const { valid, escapeHtml } = require('./security')
+
+assert(valid.email('a@b.co') && !valid.email('a@b') && !valid.email({ $ne: null }))
+assert(valid.phone('9123456780') && valid.phone(9123456780) && !valid.phone('12345') && !valid.phone('91234567800'))
+assert(valid.newPassword('12345678') && !valid.newPassword('short') && !valid.newPassword(['x'.repeat(9)]))
+assert(valid.avatar('https://i.pinimg.com/736x/a.jpg'))
+assert(!valid.avatar('http://i.pinimg.com/a.jpg'), 'http rejected')
+assert(!valid.avatar('https://evil.example/a.jpg'), 'unknown host rejected')
+assert(!valid.avatar('javascript:alert(1)'))
+assert(valid.name(' Ann ') && !valid.name('') && !valid.name('x'.repeat(51)) && !valid.name({}))
+assert.strictEqual(escapeHtml('<b>"A&B"</b>'), '&lt;b&gt;&quot;A&amp;B&quot;&lt;/b&gt;')
+console.log('security ok')

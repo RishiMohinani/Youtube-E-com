@@ -17,14 +17,15 @@ export default function SignIn() {
     setLoading(true)
     const { email, password } = event.currentTarget;
     try {
-      const { data } = await axios.post(`/login`, { email: email.value.trim(), password: password.value.trim() })
+      const { data } = await axios.post(`/login`, { email: email.value.trim(), password: password.value.trim(), remember })
       if (data == 'Invalid credentials') {
         ErrorToast('That email and password do not match an account.', 2500)
         setLoading(false)
         return
       }
       Toast('Signed in', 1200)
-      remember ? setCookie('token', data, { path: '/', maxAge: 28 * 24 * 60 * 60 }) : setCookie('token', data, { path: '/' })
+      // the real token is an httpOnly cookie; this marker only tells the app a session exists
+      setCookie('session', '1', remember ? { path: '/', maxAge: 28 * 24 * 60 * 60, sameSite: 'lax' } : { path: '/', sameSite: 'lax' })
       setTimeout(() => {
         navigate('/home');
         window.location.reload();

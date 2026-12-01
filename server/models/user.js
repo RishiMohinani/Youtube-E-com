@@ -61,6 +61,17 @@ const userSchema = new mongoose.Schema({
     , resetOtpExpires: {
         type: Number
     }
+    , resetOtpAttempts: {
+        type: Number
+    }
+    , resetOtpSentAt: {
+        type: Number
+    }
+    // bumped on password reset to sign out every existing session
+    , tokenVersion: {
+        type: Number,
+        default: 0
+    }
     , lightMode: {
         type: Boolean
     }

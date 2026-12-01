@@ -13,7 +13,7 @@ export default function SignUp() {
     event.preventDefault();
     const { firstName, lastName, email, number, password, confirm, gender } = event.currentTarget
     if (!/^\d{10}$/.test(number.value.trim())) return ErrorToast('Enter a 10-digit phone number.', 2500)
-    if (password.value.trim().length < 6) return ErrorToast('Password must be at least 6 characters.', 2500)
+    if (password.value.trim().length < 8) return ErrorToast('Password must be at least 8 characters.', 2500)
     if (password.value !== confirm.value) return ErrorToast('The two passwords do not match.', 2500)
 
     setLoading(true)
@@ -28,7 +28,8 @@ export default function SignUp() {
       Toast('Account created. Sign in to continue.', 2500)
     }).catch((error) => {
       setLoading(false)
-      ErrorToast('Signup failed. Please try again later.', 2500)
+      if (error.response?.status === 400) ErrorToast('Check your details: names up to 50 characters, a valid email and a 10-digit phone.', 3500)
+      else if (error.response?.status !== 429) ErrorToast('Signup failed. Please try again later.', 2500)
       console.error('Signup failed:', error)
     })
   };
@@ -50,7 +51,7 @@ export default function SignUp() {
           </label>
         </div>
         <div className="two">
-          <label className="field"><span>Password</span><input className="input" type="password" name="password" autoComplete="new-password" minLength={6} required /></label>
+          <label className="field"><span>Password</span><input className="input" type="password" name="password" autoComplete="new-password" minLength={8} required /></label>
           <label className="field"><span>Confirm</span><input className="input" type="password" name="confirm" autoComplete="new-password" required /></label>
         </div>
         <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={loading}>{loading && <span className="spin" />}{loading ? 'Creating account' : 'Create account'}</button>

@@ -1,4 +1,5 @@
 const nodemailer = require('nodemailer');
+const { escapeHtml } = require('./security');
 
 const transporter = nodemailer.createTransport({
   service: 'gmail',
@@ -14,7 +15,7 @@ const signupMail = (email, firstName, lastName) => {
     to: email,
     subject: 'Welcome to Our Platform!',
     html: `
-  <h2>Dear ${firstName},</h2>
+  <h2>Dear ${escapeHtml(firstName)},</h2>
   <img src="https://i.ytimg.com/vi/_knbWxxFuz8/maxresdefault.jpg" style="width:100%; height:300px">
   <p>
   Welcome to Your our own E Com Website! We’re thrilled to have you join our community. Whether you’re here to [mention key feature or benefit of the site], explore our resources, or connect with like-minded individuals, we’re here to support you every step of the way.

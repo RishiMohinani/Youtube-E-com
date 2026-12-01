@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { LuSearch, LuHeart, LuShoppingCart, LuUser, LuShoppingBag, LuReceipt, LuMoon, LuSun, LuLogOut } from 'react-icons/lu';
+import axios from 'axios';
 import { useCart } from '../src/context/CartContext';
 import { Logo, avatarFallback } from './ui';
 
@@ -82,7 +83,7 @@ export default function Header() {
                   {LightMode ? <LuSun size={16} /> : <LuMoon size={16} />}{LightMode ? 'Light theme' : 'Dark theme'}
                 </button>
                 <hr />
-                <button role="menuitem" type="button" className="item" onClick={() => removeCookie('token', { path: '/' })}><LuLogOut size={16} />Log out</button>
+                <button role="menuitem" type="button" className="item" onClick={() => axios.post('/logout').catch(() => {}).finally(() => removeCookie('session', { path: '/' }))}><LuLogOut size={16} />Log out</button>
               </div>
             )}
           </div>

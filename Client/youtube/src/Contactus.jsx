@@ -19,13 +19,7 @@ export default function ContactUs() {
     if (!/^\d{10}$/.test(phone.value)) return ErrorToast('Phone number must be 10 digits', 3000)
     setSending(true)
     try {
-      await axios.post("/usersdetails", {
-        Name: `${u.firstName} ${u.lastName}`,
-        Phone: phone.value,
-        Email: u.email,
-        Subject: Subject.value,
-        Message: Message.value,
-      })
+      await axios.post("/usersdetails", { Phone: phone.value, Subject: Subject.value, Message: Message.value })
       Toast("Message sent", 1500)
       form.reset()
       setSent(true)
@@ -57,10 +51,10 @@ export default function ContactUs() {
             <input className="input tnum" name="phone" inputMode="numeric" defaultValue={u.number || ''} placeholder="10-digit number" required />
           </label>
           <label className="field"><span>Subject</span>
-            <input className="input" name="Subject" placeholder="What is this about?" required />
+            <input className="input" name="Subject" placeholder="What is this about?" maxLength={120} required />
           </label>
           <label className="field"><span>Message</span>
-            <textarea className="textarea" name="Message" rows="6" placeholder="Write your message" required />
+            <textarea className="textarea" name="Message" rows="6" placeholder="Write your message" maxLength={2000} required />
           </label>
           <button className="btn btn-primary btn-lg" type="submit" disabled={sending}>{sending && <span className="spin" />}Send message</button>
         </form>

@@ -17,10 +17,8 @@ export default function ForgotPassword() {
     setBusy(true);
     try {
       const res = await axios.post('/send-otp', { email });
-      if (res.data === 'User not found') {
-        ErrorToast('No account uses that email.', 2500)
-      } else {
-        Toast('Code sent. Check your inbox.', 2000)
+      if (res.data === 'otp_sent') {
+        Toast('If an account uses that email, a code is on its way.', 3000)
         setOtpSent(true);
       }
     } catch (error) {
@@ -39,7 +37,7 @@ export default function ForgotPassword() {
       if (data?.resetToken) {
         navigate(`/reset-password/${encodeURIComponent(email)}`, { state: { resetToken: data.resetToken } });
       } else {
-        ErrorToast('That code is wrong or has expired. Request a new one.', 2500)
+        ErrorToast('That code is wrong, expired or used up. Request a new one.', 2500)
       }
     } catch (error) {
       ErrorToast('Could not check the code. Try again later.', 2000)
@@ -50,7 +48,7 @@ export default function ForgotPassword() {
   };
 
   return (
-    <AuthLayout title="Reset password" subtitle={otpSent ? `Enter the 6-digit code we emailed to ${email}. It expires in 10 minutes.` : 'We will email you a one-time code.'}>
+    <AuthLayout title="Reset password" subtitle={otpSent ? `If ${email} has an account, we emailed it a 6-digit code. It expires in 10 minutes and allows 5 tries.` : 'We will email you a one-time code.'}>
       <form onSubmit={otpSent ? handleVerifyOtp : handleSendOtp} style={{ display: 'grid', gap: 16 }}>
         <label className="field"><span>Email</span>
           <input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={otpSent} required autoFocus />
